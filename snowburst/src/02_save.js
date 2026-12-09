@@ -10,7 +10,7 @@ function defaultSettings() {
     sens: 1.0, touchSens: 1.0, gyro: false, gyroSens: 1.0, invertY: false, fov: 78,
     quality: IS_TOUCH ? 'mid' : 'high', fps: false, view: 'tps', autoFire: IS_TOUCH, aimAssist: IS_TOUCH,
     autoSprint: true, toggleAim: IS_TOUCH, vol: 0.8, sfx: 0.9, music: 0.55, showFps: false,
-    layout: null, btnScale: 1.0, shake: 1.0, dmgNums: true, botDiff: 'normal',
+    layout: null, layoutV: 0, fireL: false, btnScale: 1.0, shake: 1.0, dmgNums: true, botDiff: 'normal',
   };
 }
 function defaultSave() {

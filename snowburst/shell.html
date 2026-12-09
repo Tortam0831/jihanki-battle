@@ -116,6 +116,12 @@ svg.cico{width:100%;height:100%;display:block}
 /* generic modal */
 .modal{position:absolute;inset:0;display:none;align-items:center;justify-content:center;background:rgba(13,20,48,.55);pointer-events:auto;z-index:5}
 .modal.on{display:flex}
+#ask{position:absolute;inset:0;display:none;align-items:center;justify-content:center;background:rgba(13,20,48,.6);pointer-events:auto;z-index:8}
+#ask.on{display:flex}
+.askbox{width:min(420px,90vw);padding:22px 22px 18px;text-align:center}
+#askT{margin:0 0 6px;font-size:19px;font-weight:900}
+#askS{margin:0 0 16px}#askS:empty{display:none}
+.askB{display:flex;gap:10px;justify-content:center}.askB .btn{min-width:120px;min-height:48px}
 .mbox{width:min(920px,94vw);max-height:88vh;display:flex;flex-direction:column;overflow:hidden}
 .mhead{display:flex;align-items:center;gap:10px;padding:12px 16px;border-bottom:3px solid var(--ink);background:var(--ice2)}
 .mhead h2{margin:0;font-size:20px;font-weight:900;letter-spacing:.06em}
@@ -246,8 +252,8 @@ h3.sec{margin:16px 0 8px;font-size:14px;letter-spacing:.12em;border-bottom:3px d
 #feed em{font-style:normal;font-size:11px;opacity:.85;padding:0 2px}
 #feed .hs{font-size:10px;background:var(--gold);color:var(--ink);border-radius:4px;padding:0 3px}
 #feed .dn{font-size:10px;background:var(--orange);color:var(--ink);border-radius:4px;padding:0 3px}
-#btnMap,#btnPause{pointer-events:auto;position:absolute;top:calc(186px + var(--sa-t));width:42px;height:42px;border:3px solid var(--ink);border-radius:11px;background:#fff;box-shadow:0 3px 0 var(--ink);cursor:pointer;padding:7px}
-#btnMap{left:calc(14px + var(--sa-l))}#btnPause{left:calc(62px + var(--sa-l))}
+#btnMap,#btnPause,#btnEmote{pointer-events:auto;position:absolute;top:calc(186px + var(--sa-t));width:42px;height:42px;border:3px solid var(--ink);border-radius:11px;background:#fff;box-shadow:0 3px 0 var(--ink);cursor:pointer;padding:7px}
+#btnMap{left:calc(14px + var(--sa-l))}#btnPause{left:calc(62px + var(--sa-l))}#btnEmote{left:calc(110px + var(--sa-l))}
 #team{position:absolute;left:calc(14px + var(--sa-l));top:calc(240px + var(--sa-t));display:flex;flex-direction:column;gap:6px;width:190px}
 .tm{display:grid;grid-template-columns:30px 1fr;gap:0 6px;background:rgba(27,35,64,.78);border-radius:9px;padding:4px 7px}
 .tm .tc{grid-row:span 2;width:30px;height:30px;padding:2px;background:#fff;border-radius:8px;border:2px solid var(--ink)}
@@ -434,7 +440,7 @@ h3.sec{margin:16px 0 8px;font-size:14px;letter-spacing:.12em;border-bottom:3px d
 .dn.head{color:var(--gold)}.dn.shield{color:#8fd0ff}
 
 /* ---------- touch ---------- */
-#touchUI{position:fixed;inset:0;z-index:12;touch-action:none}
+#touchUI{position:fixed;inset:0;z-index:12;pointer-events:none}
 #touchUI.hide{display:none}
 .tbtn{position:absolute;transform:translate(-50%,-50%);border-radius:50%;border:3px solid var(--ink);background:rgba(255,255,255,.78);display:flex;align-items:center;justify-content:center;text-align:center;font-weight:900;color:var(--ink);box-shadow:0 4px 0 rgba(27,35,64,.85);line-height:1.1}
 .tbtn span{padding:0 2px;white-space:nowrap;letter-spacing:-.04em}
@@ -451,10 +457,10 @@ h3.sec{margin:16px 0 8px;font-size:14px;letter-spacing:.12em;border-bottom:3px d
 .joy{position:absolute;width:132px;height:132px;margin:-66px 0 0 -66px;border-radius:50%;border:3px solid rgba(255,255,255,.7);background:rgba(27,35,64,.25);display:none}
 .joy.on{display:block}
 .joyk{position:absolute;left:50%;top:50%;width:58px;height:58px;margin:-29px 0 0 -29px;border-radius:50%;background:rgba(255,255,255,.9);border:3px solid var(--ink)}
-.buildmenu{position:absolute;display:none;transform:translate(-50%,-110%);gap:6px}
+.buildmenu{position:absolute;display:none;transform:translate(-50%,-110%);gap:6px;pointer-events:auto}
 .buildmenu.on{display:flex}
 .buildmenu div{background:#fff;border:3px solid var(--ink);border-radius:12px;padding:10px 12px;font-weight:900;font-size:13px;box-shadow:0 3px 0 var(--ink)}
-#touchUI.editing{background:rgba(13,20,48,.35);z-index:60}
+#touchUI.editing{background:rgba(13,20,48,.35);z-index:60;pointer-events:auto;touch-action:none}
 #touchUI.editing .tbtn{outline:2px dashed #fff}
 #touchUI.editing .tbtn.sel{outline:3px solid var(--gold)}
 #touchEdit{position:fixed;left:50%;top:calc(12px + var(--sa-t));transform:translateX(-50%);z-index:61;display:none;align-items:center;gap:10px;padding:8px 12px}
@@ -470,11 +476,11 @@ body.touch #matsBox{left:auto;right:calc(50% + 214px);top:calc(60px + var(--sa-t
 body.touch #msgs{bottom:auto;top:calc(112px + var(--sa-t));width:min(60vw,640px)}
 body.touch #msgs .m{font-size:13px;padding:4px 12px}
 body.touch #mini{width:140px;height:140px}
-body.touch #btnMap,body.touch #btnPause{top:calc(160px + var(--sa-t))}
+body.touch #btnMap,body.touch #btnPause,body.touch #btnEmote{top:calc(160px + var(--sa-t))}
 body.touch #team{top:calc(212px + var(--sa-t))}
 body.touch #prompt{top:auto;bottom:calc(118px + var(--sa-b))}
 body.nolock #game{cursor:crosshair}
-@media (max-height:700px){#mini{width:130px;height:130px}#btnMap,#btnPause{top:calc(150px + var(--sa-t))}#team{top:calc(200px + var(--sa-t))}.nav .btn{padding:.45em 1em}.playbox{width:min(360px,44vw)}}
+@media (max-height:700px){#mini{width:130px;height:130px}#btnMap,#btnPause,#btnEmote{top:calc(150px + var(--sa-t))}#team{top:calc(200px + var(--sa-t))}.nav .btn{padding:.45em 1em}.playbox{width:min(360px,44vw)}}
 </style>
 </head>
 <body>
@@ -485,6 +491,7 @@ body.nolock #game{cursor:crosshair}
   <canvas id="mini" width="200" height="200"></canvas>
   <button id="btnMap" title="マップ"><svg viewBox="0 0 24 24" fill="none" stroke="#1b2340" stroke-width="2.6" stroke-linejoin="round"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2z"/><path d="M9 4v14M15 6v14"/></svg></button>
   <button id="btnPause" title="ポーズ"><svg viewBox="0 0 24 24" fill="#1b2340"><rect x="5" y="4" width="5" height="16" rx="1.5"/><rect x="14" y="4" width="5" height="16" rx="1.5"/></svg></button>
+  <button id="btnEmote" title="エモート"><svg viewBox="0 0 24 24" fill="none" stroke="#1b2340" stroke-width="2.6" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M8 14.5c1 1.6 2.4 2.4 4 2.4s3-.8 4-2.4"/><path d="M9 9.5v.5M15 9.5v.5"/></svg></button>
   <div id="compass"></div>
   <div class="tr">
     <div class="trrow">
@@ -573,6 +580,7 @@ body.nolock #game{cursor:crosshair}
 
   <!-- modals -->
   <div class="modal" id="mdl"><div class="card mbox"><div class="mhead"><h2 id="mdlT"></h2><button class="btn sm x" id="mdlX">閉じる</button></div><div class="mbody" id="mdlB"></div></div></div>
+  <div id="ask"><div class="card askbox"><p id="askT"></p><p class="note" id="askS"></p><div class="askB"><button class="btn" id="askNo">やめる</button><button class="btn red" id="askOk">OK</button></div></div></div>
 </div>
 <div id="toast"></div>
 <div id="loading"><div class="logo" style="font-size:56px"><span>S</span><span>N</span><span>O</span><span>W</span><span class="b">B</span><span class="b">U</span><span class="b">R</span><span class="b">S</span><span class="b">T</span></div><div class="lbar"><i id="loadBar"></i></div><p id="loadMsg">雪を積もらせています…</p></div>

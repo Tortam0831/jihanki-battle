@@ -22,7 +22,7 @@ function onKeyDown(e) {
   if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
   const c = e.code;
   if (['Space', 'Tab', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(c)) e.preventDefault();
-  if (c === 'Escape') { if (G.running && !UI.modal) { e.preventDefault(); togglePause(); } else if (UI.modal) UI.back(); return; }
+  if (c === 'Escape') { if (askOpen()) { askCancel(); return; } if (G.running && !UI.modal) { e.preventDefault(); togglePause(); } else if (UI.modal) UI.back(); return; }
   if (e.repeat) return;
   INPUT.keys[c] = true;
   if (!inMatchControl()) return;
@@ -98,25 +98,29 @@ function onWheel(e) {
 }
 
 /* ---------------- touch ---------------- */
+/* right thumb: everything sits in a ring around the big throw button, skills above it.
+   left thumb: the stick appears wherever the left side is touched; heal / board sit beside the HP bar. */
 const TOUCH_BTNS = [
-  { id: 'fire', label: '', icon: 'snow', x: 0.865, y: 0.66, s: 1.45, look: true },
-  { id: 'fireL', label: '', icon: 'snow', x: 0.075, y: 0.40, s: 0.85 },
-  { id: 'aim', label: 'エイム', x: 0.955, y: 0.44, s: 0.88 },
-  { id: 'jump', label: 'ジャンプ', x: 0.95, y: 0.84, s: 1.05 },
-  { id: 'crouch', label: 'しゃがみ', x: 0.835, y: 0.9, s: 0.86 },
-  { id: 'reload', label: 'リロード', x: 0.77, y: 0.5, s: 0.78 },
-  { id: 'scoop', label: '雪すくい', x: 0.715, y: 0.9, s: 0.86 },
-  { id: 'giant', label: '巨大雪玉', x: 0.715, y: 0.74, s: 0.8 },
-  { id: 'build', label: '建築', x: 0.6, y: 0.77, s: 0.8 },
-  { id: 'skill', label: 'スキル', x: 0.8, y: 0.3, s: 0.88 },
-  { id: 'ult', label: 'ULT', x: 0.9, y: 0.24, s: 0.95 },
-  { id: 'interact', label: '拾う', x: 0.63, y: 0.58, s: 0.95, ctx: true },
-  { id: 'heal', label: '回復', x: 0.31, y: 0.92, s: 0.72 },
-  { id: 'board', label: 'ボード', x: 0.235, y: 0.92, s: 0.72 },
-  { id: 'emote', label: 'エモート', x: 0.312, y: 0.79, s: 0.72 },
+  { id: 'fire', label: '', icon: 'snow', x: 0.86, y: 0.70, s: 1.5, look: true },
+  { id: 'jump', label: 'ジャンプ', x: 0.955, y: 0.628, s: 1.05 },
+  { id: 'crouch', label: 'しゃがみ', x: 0.94, y: 0.79, s: 0.85 },
+  { id: 'aim', label: 'エイム', x: 0.875, y: 0.548, s: 0.88 },
+  { id: 'reload', label: 'リロード', x: 0.791, y: 0.591, s: 0.8 },
+  { id: 'scoop', label: '雪すくい', x: 0.755, y: 0.696, s: 0.86 },
+  { id: 'giant', label: '巨大雪玉', x: 0.786, y: 0.806, s: 0.82 },
+  { id: 'build', label: '建築', x: 0.857, y: 0.856, s: 0.8 },
+  { id: 'skill', label: 'スキル', x: 0.79, y: 0.40, s: 0.9 },
+  { id: 'ult', label: 'ULT', x: 0.905, y: 0.33, s: 1.0 },
+  { id: 'interact', label: '拾う', x: 0.665, y: 0.56, s: 0.95, ctx: true },
+  { id: 'heal', label: '回復', x: 0.335, y: 0.9, s: 0.75 },
+  { id: 'board', label: 'ボード', x: 0.335, y: 0.775, s: 0.72 },
+  { id: 'fireL', label: '', icon: 'snow', x: 0.075, y: 0.42, s: 0.85 },
 ];
+const TOUCH_LAYOUT_V = 2;
 const TOUCH = { els: {}, root: null, built: false, editing: false, sel: null };
 function touchLayout() {
+  // layouts saved for the old default arrangement are dropped once
+  if (save.settings.layoutV !== TOUCH_LAYOUT_V) { save.settings.layout = null; save.settings.layoutV = TOUCH_LAYOUT_V; }
   const L = save.settings.layout || {};
   return TOUCH_BTNS.map(b => Object.assign({}, b, L[b.id] || {}));
 }
@@ -131,6 +135,8 @@ function buildTouchUI() {
   }
   const joy = document.createElement('div'); joy.className = 'joy'; joy.innerHTML = '<div class="joyk"></div>'; root.appendChild(joy); TOUCH.joy = joy;
   const bm = document.createElement('div'); bm.className = 'buildmenu'; bm.innerHTML = '<div data-b="wall">雪の壁</div><div data-b="kamakura">かまくら</div><div data-b="pad">ジャンプ台</div>'; root.appendChild(bm); TOUCH.buildMenu = bm;
+  bm.addEventListener('touchstart', onBuildMenuTap, { passive: false });
+  bm.addEventListener('click', onBuildMenuTap);
   placeTouchButtons();
   TOUCH.built = true;
 }
@@ -152,16 +158,22 @@ function touchHit(x, y) {
   }
   return null;
 }
+/* the touch buttons are drawn on a layer that lets every tap through; the game reads touches from the
+   whole page and leaves anything you can press (HUD buttons, slots, windows, panels) to its normal tap */
+const UI_TAP = 'button, a, input, select, textarea, label, .modal, #ask, #emwheel, #deathPanel, #bigmap, .slot, .buildmenu, #touchEdit';
+function isGameTouch(t) {
+  const el = t.target;
+  return !(el && el.closest && el.closest(UI_TAP));
+}
 function onTouchStart(e) {
   if (TOUCH.editing) return editTouchStart(e);
-  if (!G.running) return;
-  if (e.target.closest && e.target.closest('.hudbtn, .slot, .buildmenu div, .emwheel div, .modal, .deathpanel button')) return;
-  e.preventDefault();
-  initAudio();
-  if (G.paused || UI.modal) return;
+  if (!G.running || G.paused || UI.modal) return;
   const me = G.me; if (!me) return;
   const inp = me.in;
+  let game = false;
   for (const t of e.changedTouches) {
+    if (!isGameTouch(t)) continue;
+    game = true;
     const id = touchHit(t.clientX, t.clientY);
     if (id) {
       INPUT.held[t.identifier] = id;
@@ -170,21 +182,26 @@ function onTouchStart(e) {
       if (id === 'fire') { INPUT.look = { id: t.identifier, x: t.clientX, y: t.clientY }; }
       continue;
     }
+    // a tap outside the build menu / emote wheel closes it
+    if (INPUT.buildOpen) { INPUT.buildOpen = false; TOUCH.buildMenu.classList.remove('on'); }
+    if (INPUT.emoteOpen) HUD.emoteWheel(false);
     if (t.clientX < innerWidth * 0.42 && !INPUT.joy) {
       INPUT.joy = { id: t.identifier, ox: t.clientX, oy: t.clientY, x: 0, y: 0 };
       TOUCH.joy.style.left = t.clientX + 'px'; TOUCH.joy.style.top = t.clientY + 'px'; TOUCH.joy.classList.add('on');
     } else if (!INPUT.look) {
       INPUT.look = { id: t.identifier, x: t.clientX, y: t.clientY };
-      // double tap on the look area = jump? no: quick double tap toggles aim (common on tablets)
+      // quick double tap on the look side toggles aim
       const now = performance.now(); if (now - INPUT.lastTap < 260) { INPUT.touchAim = !INPUT.touchAim; } INPUT.lastTap = now;
     }
   }
+  if (game) { if (e.cancelable) e.preventDefault(); initAudio(); }
 }
 function onTouchMove(e) {
   if (TOUCH.editing) return editTouchMove(e);
   if (!G.running) return;
-  e.preventDefault();
+  let mine = false;
   for (const t of e.changedTouches) {
+    if ((INPUT.joy && t.identifier === INPUT.joy.id) || (INPUT.look && t.identifier === INPUT.look.id) || INPUT.held[t.identifier]) mine = true;
     if (INPUT.joy && t.identifier === INPUT.joy.id) {
       const R0 = 62 * (save.settings.btnScale || 1);
       let dx = t.clientX - INPUT.joy.ox, dy = t.clientY - INPUT.joy.oy; const d = Math.hypot(dx, dy);
@@ -198,6 +215,7 @@ function onTouchMove(e) {
       INPUT.look.x = t.clientX; INPUT.look.y = t.clientY; INPUT.lookActive = true;
     }
   }
+  if (mine && e.cancelable) e.preventDefault();
 }
 function onTouchEnd(e) {
   if (TOUCH.editing) return editTouchEnd(e);
@@ -225,12 +243,11 @@ function touchPress(id, down, inp) {
     case 'interact': if (down) inp.interact = true; INPUT.touchInteract = down; break;
     case 'heal': if (down) inp.heal = true; break;
     case 'board': if (down) inp.board = true; break;
-    case 'emote': if (down) HUD.emoteWheel(!INPUT.emoteOpen); break;
   }
 }
 function onBuildMenuTap(e) {
   const b = e.target.closest('[data-b]'); if (!b || !G.me) return;
-  e.preventDefault(); e.stopPropagation();
+  if (e.cancelable) e.preventDefault();
   G.me.in.build = b.dataset.b; INPUT.buildOpen = false; TOUCH.buildMenu.classList.remove('on');
 }
 /* contextual labels and visibility per frame */
@@ -244,8 +261,9 @@ function updateTouchUI() {
   const sky = st === 'sky' || st === 'fall' || st === 'glide';
   const vis = (id, on) => E[id] && E[id].classList.toggle('hide', !on);
   const alive = st === 'alive';
-  vis('fire', alive || st === 'chibi'); vis('fireL', alive && !me.sled); vis('aim', alive && !me.sled); vis('reload', alive && !me.sled); vis('scoop', alive && !me.sled); vis('giant', alive && !me.sled);
-  vis('build', alive && !me.sled); vis('skill', alive); vis('ult', alive); vis('heal', alive); vis('board', alive && hasBoard(me)); vis('emote', alive);
+  vis('fire', alive || st === 'chibi'); vis('fireL', alive && !me.sled && !!save.settings.fireL); vis('aim', alive && !me.sled); vis('reload', alive && !me.sled); vis('scoop', alive && !me.sled); vis('giant', alive && !me.sled);
+  vis('build', alive && !me.sled); vis('skill', alive); vis('ult', alive); vis('heal', alive && hasHealItem(me)); vis('board', alive && hasBoard(me));
+  if (INPUT.buildOpen && E.build.classList.contains('hide')) { INPUT.buildOpen = false; TOUCH.buildMenu.classList.remove('on'); }
   vis('crouch', alive || sky); vis('jump', alive || sky || st === 'chibi');
   E.jump.querySelector('span').textContent = st === 'sky' ? '降下' : st === 'fall' ? 'パラソル' : 'ジャンプ';
   E.crouch.querySelector('span').textContent = me.sled ? '降りる' : 'しゃがみ';
@@ -541,11 +559,9 @@ function initInput() {
   document.addEventListener('pointerlockerror', lockFailed);
   addEventListener('blur', () => { for (const k in INPUT.keys) INPUT.keys[k] = false; INPUT.mouseL = INPUT.mouseR = false; INPUT.cx = INPUT.cy = -1; });
   document.addEventListener('mouseout', e => { if (!e.relatedTarget) INPUT.cx = INPUT.cy = -1; });
-  const tl = $('touchUI');
   const opts = { passive: false };
-  tl.addEventListener('touchstart', onTouchStart, opts); tl.addEventListener('touchmove', onTouchMove, opts);
-  tl.addEventListener('touchend', onTouchEnd, opts); tl.addEventListener('touchcancel', onTouchEnd, opts);
-  tl.addEventListener('touchstart', e => { if (e.target.closest('.buildmenu')) onBuildMenuTap(e); }, { passive: false, capture: true });
+  document.addEventListener('touchstart', onTouchStart, opts); document.addEventListener('touchmove', onTouchMove, opts);
+  document.addEventListener('touchend', onTouchEnd, opts); document.addEventListener('touchcancel', onTouchEnd, opts);
   addEventListener('mousedown', editMouse); addEventListener('mousemove', editMouse); addEventListener('mouseup', editMouse);
   addEventListener('devicemotion', onDeviceMotion);
   if (IS_TOUCH) { buildTouchUI(); document.body.classList.add('touch'); }

@@ -22,6 +22,7 @@ const HUD = {
     this.el.emwheel.addEventListener('touchstart', e => { const d = e.target.closest('[data-e]'); if (d && G.me) { e.preventDefault(); G.me.in.emote = +d.dataset.e; this.emoteWheel(false); } }, { passive: false });
     $('btnMap').addEventListener('click', () => this.toggleMap());
     $('btnPause').addEventListener('click', () => togglePause());
+    $('btnEmote').addEventListener('click', () => { if (G.me && G.me.state === 'alive') this.emoteWheel(!INPUT.emoteOpen); });
     this.el.bigmap.addEventListener('click', () => this.toggleMap(false));
     // death panel buttons
     $('dpCont').addEventListener('click', () => { this.el.deathPanel.classList.remove('on'); });

@@ -23,6 +23,22 @@ const UI = {
   },
   back() { this.close(); },
 };
+/* in-game yes / no box (browser confirm dialogs look out of place and can be blocked inside GAS) */
+function ask(title, sub, okLabel) {
+  return new Promise(res => {
+    const box = $('ask');
+    if (box.classList.contains('on') && box._res) box._res(false);
+    $('askT').textContent = title; $('askS').textContent = sub || ''; $('askOk').textContent = okLabel || 'OK';
+    box.classList.add('on');
+    const done = v => { box.classList.remove('on'); box._res = null; $('askOk').onclick = $('askNo').onclick = box.onclick = null; click(); res(v); };
+    box._res = done;
+    $('askOk').onclick = e => { e.stopPropagation(); done(true); };
+    $('askNo').onclick = e => { e.stopPropagation(); done(false); };
+    box.onclick = e => { if (e.target === box) done(false); };
+  });
+}
+function askOpen() { return $('ask').classList.contains('on'); }
+function askCancel() { const b = $('ask'); if (b._res) b._res(false); }
 function toastMsg(msg, ms = 3000) {
   const d = document.createElement('div'); d.textContent = msg; $('toast').appendChild(d);
   setTimeout(() => { d.style.transition = 'opacity .4s'; d.style.opacity = 0; }, ms); setTimeout(() => d.remove(), ms + 450);
@@ -166,17 +182,17 @@ function openLocker(tab = 'outfit', emSlot = 0) {
   const eqd = id => tab === 'outfit' ? save.eq.outfit[save.eq.cls] === id : tab === 'emote' ? save.eq.emotes.includes(id) : save.eq[tab] === id;
   let html = '<div class="tabs">' + LOCKER_TABS.map(([k, n]) => `<button class="btn${k === tab ? ' on' : ''}" data-t="${k}">${n}</button>`).join('') + '</div>';
   if (tab === 'outfit') html += `<p class="note">クラス「${CLASSES[save.eq.cls].name}」の衣装（クラスはロビーで切りかえ）</p>`;
-  if (tab === 'emote') html += `<p class="note">エモートは4つまでセット（試合中 ${IS_TOUCH ? 'エモートボタン' : 'Tキー'}）。セット先: ` + [0, 1, 2, 3].map(i => `<button class="btn sm${i === emSlot ? ' gold' : ''}" data-es="${i}">${i + 1}: ${save.eq.emotes[i] ? esc(cosById('emote', save.eq.emotes[i]).name) : 'なし'}</button>`).join(' ') + '</p>';
+  if (tab === 'emote') html += `<p class="note">エモートは4つまでセット（試合中は左上のエモートボタン${IS_TOUCH ? '' : 'かTキー'}）。セット先: ` + [0, 1, 2, 3].map(i => `<button class="btn sm${i === emSlot ? ' gold' : ''}" data-es="${i}">${i + 1}: ${save.eq.emotes[i] ? esc(cosById('emote', save.eq.emotes[i]).name) : 'なし'}</button>`).join(' ') + '</p>';
   html += '<div class="grid">' + list.map(c => { const own = owns(tab, c.id); return `<div class="item rar${c.r}${own ? '' : ' lock'}${eqd(c.id) ? ' eq' : ''}" data-id="${c.id}"><div class="iv">${cosPreview(tab, c)}</div><div class="in">${esc(c.name)}</div><div class="ir">${RARITY[c.r].name}</div><div class="ip">${own ? (eqd(c.id) ? 'そうび中' : '') : unlockText(c)}</div>${eqd(c.id) ? '<span class="badge">EQUIP</span>' : ''}</div>`; }).join('') + '</div>';
   UI.open('ロッカー', html, () => renderLobby(), true);
   const B = $('mdlB');
-  B.onclick = e => {
+  B.onclick = async e => {
     const t = e.target.closest('[data-t]'); if (t) { click(); return openLocker(t.dataset.t); }
     const es = e.target.closest('[data-es]'); if (es) { click(); return openLocker('emote', +es.dataset.es); }
     const it = e.target.closest('[data-id]'); if (!it) return;
     const id = it.dataset.id, c = cosById(tab, id);
     if (!owns(tab, id)) {
-      if (c.price) { if (save.coins < c.price) { toastMsg('コインが足りない'); sfx('empty'); return; } if (!confirm(`「${c.name}」を ${c.price} コインで買いますか？`)) return; save.coins -= c.price; grant(tab, id); sfx('ui_buy'); markDirty(); renderLobby(); }
+      if (c.price) { if (save.coins < c.price) { toastMsg('コインが足りない'); sfx('empty'); return; } if (!(await ask(`「${c.name}」を買いますか？`, `${fmtNum(c.price)} コイン（いま ${fmtNum(save.coins)} コイン）`, '買う'))) return; if (save.coins < c.price || owns(tab, id)) return; save.coins -= c.price; grant(tab, id); sfx('ui_buy'); markDirty(); renderLobby(); }
       else { toastMsg(unlockText(c).replace(/<[^>]+>/g, '') || 'まだ手に入らない'); return; }
     }
     if (tab === 'outfit') save.eq.outfit[save.eq.cls] = id;
@@ -196,13 +212,14 @@ function openShop() {
   html += save.bp.premium ? '<p class="note">プレミアムパス購入ずみ。ティアが上がるたびに豪華な報酬がもらえます。</p>' : `<p class="note">チケット ${BP_PRICE} 枚でプレミアム報酬を解放。すでに到達したティアの報酬もすぐにもらえます。</p><button class="btn gold" id="buyBP"><span class="ticket"></span> ${BP_PRICE} で購入</button>`;
   html += `<h3 class="sec">チケット交換所</h3><p class="note">コイン 1200 → チケット 100 枚</p><button class="btn" id="buyTix"><span class="coin"></span> 1,200 で交換</button>`;
   UI.open('ショップ', html, () => renderLobby(), true);
-  $('mdlB').onclick = e => {
+  $('mdlB').onclick = async e => {
     const it = e.target.closest('[data-id]');
     if (it) {
       const k = it.dataset.k, id = it.dataset.id, c = cosById(k, id);
       if (owns(k, id)) return;
       if (save.coins < c.price) { toastMsg('コインが足りない'); sfx('empty'); return; }
-      if (!confirm(`「${c.name}」を ${c.price} コインで買いますか？`)) return;
+      if (!(await ask(`「${c.name}」を買いますか？`, `${fmtNum(c.price)} コイン（いま ${fmtNum(save.coins)} コイン）`, '買う'))) return;
+      if (save.coins < c.price || owns(k, id)) return;
       save.coins -= c.price; grant(k, id); markDirty(); sfx('ui_buy'); toastMsg('「' + c.name + '」を手に入れた'); openShop();
     }
     if (e.target.closest('#buyBP')) {
@@ -279,6 +296,7 @@ function openSettings(tab = 'game') {
     html += tog('gyro', 'ジャイロ照準', 'iPadを傾けて狙う（許可が必要）');
     html += range('gyroSens', 'ジャイロ感度', 0.2, 3, 0.05);
     html += range('btnScale', 'ボタンの大きさ', 0.7, 1.4, 0.05);
+    html += tog('fireL', '左手の発射ボタン', '左側にも発射ボタンを出す（右手で視点を動かしながら投げたい人向け）');
     html += `<div>ボタン配置</div><div><button class="btn" id="editLayout">配置を編集する</button> <button class="btn sm" id="resetLayout">初期配置に戻す</button></div>`;
   } else if (tab === 'gfx') {
     html += seg('quality', '画質', [['low', '軽い'], ['mid', 'ふつう'], ['high', 'きれい']]);
@@ -347,7 +365,7 @@ async function doLoadCode(v, done) {
   if (!GAS) { toastMsg('セーブコードはGAS版で使えます'); return; }
   const btn = $('ldOk'); if (btn) { if (btn.disabled) return; btn.disabled = true; }
   try {
-    if (save.code && save.code !== String(v).trim() && !confirm('この端末のデータを、コード ' + v + ' のセーブで上書きします。よろしいですか？')) { if (btn) btn.disabled = false; return; }
+    if (save.code && save.code !== String(v).trim() && !(await ask('セーブを読み込みますか？', 'この端末のデータを、コード ' + String(v).trim() + ' のセーブで上書きします。', '上書きして読み込む'))) { if (btn) btn.disabled = false; return; }
     await cloudLoad(v); toastMsg('セーブを読み込みました。おかえりなさい ' + (save.name || '')); sfx('reward');
     updateLobbyChar(true); done && done();
   } catch (er) { toastMsg(er.message || '読み込めませんでした'); }
@@ -394,7 +412,11 @@ function togglePause(force) {
   $('pzView').onclick = () => { G.view = G.view === 'fps' ? 'tps' : 'fps'; save.settings.view = G.view; markDirty(); UI.close(); };
   $('pzSet').onclick = () => { UI.onClose = null; openSettings('control'); UI.onClose = () => { G.paused = false; markDirty(); }; };
   $('pzHow').onclick = () => { UI.onClose = null; openHowto(); UI.onClose = () => { G.paused = false; }; };
-  $('pzLeave').onclick = () => { if (!confirm('試合をぬけますか？')) return; UI.onClose = null; UI.close(); G.paused = false; leaveMatchEarly(); };
+  $('pzLeave').onclick = async () => {
+    if (!(await ask('試合をぬけますか？', 'ここまでの成績で結果画面に進みます。', 'ぬける'))) return;
+    if (!G.running) return;
+    UI.onClose = null; UI.close(); G.paused = false; leaveMatchEarly();
+  };
 }
 
 /* ---------------- results ---------------- */

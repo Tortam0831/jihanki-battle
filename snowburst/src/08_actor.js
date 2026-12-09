@@ -60,6 +60,7 @@ function invAddItem(a, k, n) {
   a.inv.slots[f] = { k, n: Math.min(n, def.stack) }; return n - Math.min(n, def.stack);
 }
 function hasBoard(a) { return invFindItem(a, 'board') >= 0; }
+function hasHealItem(a) { return a.inv.slots.some(s => s && ITEMS[s.k] && (ITEMS[s.k].kind === 'heal' || ITEMS[s.k].kind === 'shield' || ITEMS[s.k].kind === 'temp')); }
 
 /* ---------------- model ---------------- */
 function buildActorModel(a) {
