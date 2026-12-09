@@ -293,7 +293,7 @@ SCR.Gacha = (el) => {
       const card = r => `<div class="reveal pop-in">${r.x.r >= 3 && n === 1 ? '<div class="rays"></div>' : ''}<span class="rrar r${r.x.r}">${RARITY[r.x.r]}</span>
         ${r.kind === 'skin' ? `<div class="sw" style="width:${n === 1 ? 110 : 54}px;height:${n === 1 ? 88 : 44}px;border:3px solid #2a1f1d;border-radius:50% 50% 44% 44%/60% 60% 40% 40%;${skinSwatch(r.x)}"></div>` : r.kind === 'kine' ? `<div style="width:${n === 1 ? 120 : 60}px;height:${n === 1 ? 26 : 14}px;border:3px solid #2a1f1d;border-radius:8px;${kineSwatch(r.x)}"></div>` : `<div class="stamp" style="font-size:${n === 1 ? 26 : 14}px">${r.kind === 'emote' ? '顔' : '勝'}</div>`}
         <span class="rname" style="font-size:${n === 1 ? 30 : 15}px">${r.x.name}</span><span class="rkind">${{ skin: 'もち', kine: '杵', emote: 'エモート', pose: '勝ちポーズ' }[r.kind]}${r.dup ? '　かぶり：小判 ' + (30 + r.x.r * 10) : '　NEW'}</span></div>`;
-      area.innerHTML = n === 1 ? card(res[0]) : `<div style="display:grid;grid-template-columns:repeat(5,1fr);gap:6px">${res.map(card).join('')}</div>`;
+      area.innerHTML = n === 1 ? card(res[0]) : `<div class="gacha-grid">${res.map(card).join('')}</div>`;
       if (best >= 3) FX.confetti(CAM.look.x, CAM.look.y + 8, CAM.look.z, 60);
       busy = false;
       const b1 = $('b1'); if (b1) b1.parentNode.insertAdjacentHTML('afterbegin', '');

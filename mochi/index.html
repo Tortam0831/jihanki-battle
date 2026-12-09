@@ -376,6 +376,12 @@ body.no-touch #cards{padding:0 12px}
 .online-card h3{font-family:var(--fd);font-weight:400;font-size:24px;margin:0;letter-spacing:.06em}
 .online-card .kanji-s{position:absolute;right:-6px;top:-18px;font-family:var(--fd);font-size:108px;line-height:1;color:rgba(42,31,29,.07);pointer-events:none}
 .lobby-top{display:flex;align-items:center;gap:20px;flex-wrap:wrap;margin-bottom:6px}
+.gacha-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;width:100%}
+.gacha-grid .reveal{min-width:0;padding:10px 4px;gap:4px;background:#fff;border:3px solid var(--sumi);border-radius:12px}
+.gacha-grid .reveal .rrar{font-size:13px;padding:0 .5em;border-width:2px}
+.gacha-grid .reveal .rkind{font-size:11px;text-align:center}
+.gacha-grid .reveal .rname{text-align:center;line-height:1.15}
+@media (max-width:700px){.gacha-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 
 </style>
 </head>
@@ -4118,7 +4124,7 @@ SCR.Gacha = (el) => {
       const card = r => `<div class="reveal pop-in">${r.x.r >= 3 && n === 1 ? '<div class="rays"></div>' : ''}<span class="rrar r${r.x.r}">${RARITY[r.x.r]}</span>
         ${r.kind === 'skin' ? `<div class="sw" style="width:${n === 1 ? 110 : 54}px;height:${n === 1 ? 88 : 44}px;border:3px solid #2a1f1d;border-radius:50% 50% 44% 44%/60% 60% 40% 40%;${skinSwatch(r.x)}"></div>` : r.kind === 'kine' ? `<div style="width:${n === 1 ? 120 : 60}px;height:${n === 1 ? 26 : 14}px;border:3px solid #2a1f1d;border-radius:8px;${kineSwatch(r.x)}"></div>` : `<div class="stamp" style="font-size:${n === 1 ? 26 : 14}px">${r.kind === 'emote' ? '顔' : '勝'}</div>`}
         <span class="rname" style="font-size:${n === 1 ? 30 : 15}px">${r.x.name}</span><span class="rkind">${{ skin: 'もち', kine: '杵', emote: 'エモート', pose: '勝ちポーズ' }[r.kind]}${r.dup ? '　かぶり：小判 ' + (30 + r.x.r * 10) : '　NEW'}</span></div>`;
-      area.innerHTML = n === 1 ? card(res[0]) : `<div style="display:grid;grid-template-columns:repeat(5,1fr);gap:6px">${res.map(card).join('')}</div>`;
+      area.innerHTML = n === 1 ? card(res[0]) : `<div class="gacha-grid">${res.map(card).join('')}</div>`;
       if (best >= 3) FX.confetti(CAM.look.x, CAM.look.y + 8, CAM.look.z, 60);
       busy = false;
       const b1 = $('b1'); if (b1) b1.parentNode.insertAdjacentHTML('afterbegin', '');
