@@ -3,6 +3,7 @@ const EVH = {};
 const NETQ = { list: [], seq: 0, on: false };
 function ev(type, ...a) {
   const h = EVH[type]; if (h) h(...a);
+  if (NETQ.tap) NETQ.tap(type, a);
   if (NETQ.on) { NETQ.seq++; NETQ.list.push([NETQ.seq, type, a]); if (NETQ.list.length > 80) NETQ.list.shift(); }
 }
 
@@ -177,7 +178,7 @@ BUILD.usu = (S) => {
   S.zone({ t: 'usu', x: 0, z: 0, r: 1.8, y: 1.25 });
   // 升（ます）の浮き足場
   for (let i = 0; i < 3; i++) {
-    const a = i / 3 * TAU + Math.PI / 2, x = Math.cos(a) * 8.6, z = Math.sin(a) * 6.8 - 0.5;
+    const a = i / 3 * TAU - Math.PI / 2, x = Math.cos(a) * 8.6, z = Math.sin(a) * 6.8 - 0.5;
     const g = new THREE.Group(); g.position.set(x, 5.2, z); R0.add(g);
     boxM(5, 0.5, 5, M(0xe8c48e), 0, -0.25, 0, g, 0.06);
     for (const [bx, bz, w, d] of [[0, 2.35, 5, 0.3], [0, -2.35, 5, 0.3], [2.35, 0, 0.3, 5], [-2.35, 0, 0.3, 5]]) boxM(w, 0.45, d, M(0xd9ad70), bx, 0.12, bz, g, 0.04);
@@ -197,7 +198,7 @@ BUILD.usu = (S) => {
   mk(new THREE.CircleGeometry(80, 48).rotateX(-Math.PI / 2), M(0x9cc46a), 0, -32, 0, R0);
   mk(new THREE.CircleGeometry(30, 40).rotateX(-Math.PI / 2), M(0xe8dcc0), 0, -31.9, 0, R0);
   for (let i = 0; i < 14; i++) { const a = i / 14 * TAU; nobori(R0, Math.cos(a) * 70, -32, Math.sin(a) * 70, i % 3 ? '餅つき' : '大乱闘', i % 2 ? 0xe2412f : 0x27406b, -a); }
-  for (let i = 0; i < 10; i++) { const a = i / 10 * TAU + 0.2; const l = lantern(S.dyn, Math.cos(a) * 36, rand(10, 16), Math.sin(a) * 30 - 6, 1.6, i % 2 ? 0xe2412f : 0xf2e8d8); l.userData.bob = rand(0, TAU); S.lanterns = S.lanterns || []; S.lanterns.push(l); }
+  for (let i = 0; i < 8; i++) { const a = Math.PI + 0.25 + i / 7 * (Math.PI - 0.5); const l = lantern(S.dyn, Math.cos(a) * 30, rand(9, 15), Math.sin(a) * 22 - 6, 1.6, i % 2 ? 0xe2412f : 0xf2e8d8); l.userData.bob = rand(0, TAU); S.lanterns = S.lanterns || []; S.lanterns.push(l); }
   for (let i = 0; i < 10; i++) { const a = rand(0, TAU); pine(R0, Math.cos(a) * rand(45, 66), -32, Math.sin(a) * rand(45, 66), rand(1.4, 2.2)); }
   S.spawns = [[-6, 0, 3], [6, 0, 3], [-3, 0, -5], [3, 0, -5], [-9, 0, -2], [9, 0, -2], [0, 0, 8], [0, 6, -6]];
   S.itemSpots = [{ x: 0, y: 0, z: 0, r: 10 }, { x: 0, y: 0, z: 0, r: 7 }];

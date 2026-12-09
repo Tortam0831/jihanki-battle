@@ -207,7 +207,7 @@ class Fighter {
     if (this.yaki && this.heat < 25) { this.yaki = false; }
     if (this.yaki && this.heat >= 100) { this.heat = 0; this.yaki = false; this.burst(); }
     // トッピングの残すもの
-    if (this.top === 'kinako' && this.ctrl !== 'remote') { this.smokeT -= dt; if (this.smokeT <= 0 && Math.hypot(this.v.x, this.v.z) > 3) { this.smokeT = 0.18; MATCH.smokes.push({ x: this.p.x, y: this.p.y, z: this.p.z, t: 3, o: this.id }); } }
+    if (this.top === 'kinako') { this.smokeT -= dt; if (this.smokeT <= 0 && Math.hypot(this.v.x, this.v.z) > 3) { this.smokeT = 0.18; MATCH.smokes.push({ x: this.p.x, y: this.p.y, z: this.p.z, t: 3, o: this.id }); } }
     if (this.top === 'mitsu') { this.trapT -= dt; if (this.trapT <= 0 && this.onGround) { this.trapT = 1.6; const mine = MATCH.traps.filter(t => t.o === this.id); if (mine.length >= 3) MATCH.traps.splice(MATCH.traps.indexOf(mine[0]), 1); MATCH.traps.push({ x: r1(this.p.x - Math.sin(this.face) * 1.2), y: r1(this.p.y), z: r1(this.p.z - Math.cos(this.face) * 1.2), t: 9, o: this.id }); } }
   }
   enterWall(hit) {
@@ -354,7 +354,7 @@ class Fighter {
       if (!this.onGround && this.airGrab <= 0) { ev('bad', this.id); return; }
       const t = this.pickArmTarget(inp);
       if (t.mode === 'whiff' && this.top === 'isobe') { this.startFlame(); return; }
-      A.st = 'out'; A.t = 0; A.mode = t.mode; A.victim = t.victim || null; A.tgt.copy(t.p); this.handPos(A.tip); A.hold = true; A.ten = 0; A.hitDone = false; A.seq = (A.seq + 1) % 1000;
+      A.st = 'out'; A.t = 0; A.reached = false; A.mode = t.mode; A.victim = t.victim || null; A.tgt.copy(t.p); this.handPos(A.tip); A.hold = true; A.ten = 0; A.hitDone = false; A.seq = (A.seq + 1) % 1000;
       if (!this.onGround) this.airGrab--;
       const d = _v1.copy(A.tgt).sub(this.p); this.face = Math.atan2(d.x, d.z);
       ev('armOut', this.id); this.emote = null;
@@ -369,6 +369,7 @@ class Fighter {
       if (dist <= step) {
         A.tip.copy(A.tgt);
         if (A.mode === 'enemy') {
+          A.reached = true;
           if (AUTH && !A.hitDone) { A.hitDone = true; const o = A.victim; if (o && (o.isBoss || (this.isFoe(o) && o.inv <= 0))) { const pull = this.p.clone().sub(o.p); knockF(o, { dmg: 5 * this.powMul, dir: pull, base: 8.5, growth: 0.12, angle: 18, src: this, hitlag: 0.05, word: 'びよーん!', grab: true, freeze: this.top === 'ichigo' }); } }
           A.st = 'back';
         } else if (A.mode === 'whiff') { A.st = 'back'; }
@@ -462,7 +463,8 @@ class Fighter {
   }
   endPound(cancel) {
     const P = this.pound; this.st = 'idle'; this.pound = null; this.poundCD = cancel ? 1.5 : 5;
-    if (!P || !AUTH) return;
+    if (!P) return;
+    if (!AUTH) { if (this.ctrl === 'local') this.poundEnd = [(this.poundEnd ? this.poundEnd[0] : 0) + 1, r2(P.gain), P.greats, cancel ? 1 : 0]; return; }
     let g = P.gain + (P.greats >= 8 ? 0.15 : 0);
     if (g > 0.05) this.grow(g, P.greats >= 8);
   }

@@ -47,9 +47,14 @@ SCR.Title = (el) => {
 };
 function afterStart() {
   ensureMissions();
+  ensureCode();
   if (save.omikuji !== todayKey()) { show('Omikuji'); return; }
   show('Menu');
-  if (HAS_GAS && !save.code) cloudIssue().then(c => { if (c) { toast(`セーブコード ${c} を発行しました。このコードでいつでも続きから遊べます`, 5200); if (APP.scr === 'Menu') show('Menu'); } }).catch(e => toast('セーブコードの発行に失敗：' + e.message));
+}
+// セーブコードは1回だけ発行（発行中に何度呼ばれても1回）
+function ensureCode() {
+  if (!HAS_GAS || save.code || !save.name) return;
+  cloudIssue().then(c => { if (c) { toast(`セーブコード ${c} を発行しました。このコードでいつでも続きから遊べます`, 5200); if (APP.scr === 'Menu') show('Menu'); } }).catch(e => toast('セーブコードの発行に失敗：' + e.message));
 }
 /* --- はじめる（名前とセーブコード） --- */
 SCR.Start = (el) => {
@@ -107,7 +112,7 @@ SCR.Omikuji = (el) => {
 };
 /* --- メインメニュー --- */
 SCR.Menu = (el) => {
-  APP.scene = 'menu'; ensureDemo();
+  APP.scene = 'menu'; ensureDemo(); if (!save.code && !cloud.issuing) ensureCode();
   const need = xpNeed(save.lvl);
   el.innerHTML = h`
   <div class="topbar">
@@ -402,6 +407,7 @@ function startDressScene() {
   if (MATCH && MATCH.dress) { MATCH.fighters[0].vis.dispose(); MATCH.fighters[0] = new Fighter({ id: 0, slot: 0, name: save.name, skin: save.skin, kine: save.kine, emotes: save.emotes, ctrl: 'idle' }); MATCH.fighters[0].spawnAt(0, 0, 4); MATCH.fighters[0].inv = 0; MATCH.fighters[0].st = 'idle'; MATCH.fighters[0].onGround = true; MATCH.fighters[0].face = 0.4; return; }
   hudClear();
   const m = new Match({ mode: 'stock', stage: 'dojo', roster: [{ name: save.name, skin: save.skin, kine: save.kine, emotes: save.emotes, ctrl: 'idle' }], stocks: 99 });
+  hemi.color.set(0xfff8f0); hemi.groundColor.set(0x8a8090); sun.color.set(0xffffff);
   m.dress = true; m.state = 'play'; m.fighters[0].p.set(0, 0, 4); m.fighters[0].face = 0.4; m.fighters[0].onGround = true;
   CAM.mode = 'dress';
 }
@@ -413,6 +419,7 @@ function dressPreviewPose(id) { if (MATCH && MATCH.dress) { const f = MATCH.figh
 function showResult() {
   const M0 = MATCH; if (!M0) return;
   APP.scene = 'result'; inputGame = () => false; updateTouchVisible();
+  hudClear();
   const rank = M0.ranking();
   const me = M0.local;
   let title = '', sub = '', win = false;
@@ -422,7 +429,7 @@ function showResult() {
   else { title = rank[0].name + ' の勝ち！'; win = me && rank[0] === me; }
   // 勝者を目立たせる
   M0.winnerF = M0.mode === 'boss' || M0.mode === 'tower' ? me : rank[0];
-  if (M0.winnerF) { const w = M0.winnerF; if (w.dead || !w.alive) { w.alive = true; w.dead = false; const c = STAGE.cam; w.spawnAt(c.x, 0.2, c.z + 2); w.inv = 0; } w.resultPose = w === me || !me ? save.pose : pick(POSES).id; if (w.ctrl !== 'local') w.resultPose = pick(['jump', 'kineup', 'spin', 'bow']); w.poseT = 0; w.st = 'idle'; w.atk = null; w.arm.st = 'none'; w.hitstun = 0; w.v.set(0, 0, 0); w.face = 0; }
+  if (M0.winnerF) { const w = M0.winnerF; if (M0.mode !== 'tower' || w.dead || !w.alive) { w.alive = true; w.dead = false; const sp = STAGE.spawns[0]; w.spawnAt(sp[0], sp[1] + 0.05, sp[2]); w.inv = 0; w.onGround = true; w.face = 0; w.poseT = 0; } w.resultPose = w === me || !me ? save.pose : pick(POSES).id; if (w.ctrl !== 'local') w.resultPose = pick(['jump', 'kineup', 'spin', 'bow']); w.poseT = 0; w.st = 'idle'; w.atk = null; w.arm.st = 'none'; w.hitstun = 0; w.v.set(0, 0, 0); w.face = 0; }
   for (const f of M0.fighters) if (f !== M0.winnerF) f.vis.body.visible = false;
   CAM.mode = 'result';
   win ? SFX.fanfare() : SFX.lose();
@@ -430,7 +437,6 @@ function showResult() {
   // ごほうび
   let coins = 0, xp = 0; const lines = [];
   if (me && !M0.demo) {
-    MATCH_TRACK_OFF = () => false;
     track('match');
     if (M0.mode === 'stock' || M0.mode === 'score') {
       const place = rank.indexOf(me) + 1;

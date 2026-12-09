@@ -29,7 +29,7 @@ class Match {
     clearParticles(); clearFloatTexts();
     if (STAGE) STAGE.dispose();
     new Stage(cfg.stage, { lv: cfg.towerLv || 0 });
-    this.fighters = cfg.roster.map((r, i) => new Fighter({ id: i, slot: i, name: r.name, skin: r.skin, kine: r.kine, emotes: r.emotes, ctrl: r.ctrl, diff: r.diff, team: cfg.team ? r.team : -1, pid: r.pid, stocks: this.mode === 'stock' ? cfg.stocks : 99 }));
+    this.fighters = cfg.roster.map((r, i) => new Fighter({ id: i, slot: i, name: r.name, skin: r.skin, kine: r.kine, emotes: r.emotes, ctrl: r.ctrl, diff: r.diff, team: cfg.team ? r.team : -1, pid: r.pid, stocks: this.mode === 'stock' ? cfg.stocks : this.mode === 'boss' ? (cfg.stocks || 3) : 99 }));
     this.local = this.fighters.find(f => f.ctrl === 'local') || null;
     if (this.local) this.local.isLocal = true;
     const sp = STAGE.spawns;
@@ -227,9 +227,12 @@ class Match {
       return;
     }
     if (CAM.mode === 'result' && this.winnerF) {
-      const f = this.winnerF; const fw = f.fwd(new V3());
-      this._cp.set(f.p.x + fw.x * 7 * f.size + 2, f.p.y + 2.6 * f.size, f.p.z + fw.z * 7 * f.size + 3);
-      this._cl.set(f.p.x - 1.5, f.p.y + 1.2 * f.size, f.p.z);
+      // 勝者を画面の左に（右側は結果パネル）
+      const f = this.winnerF, s = f.size; const fw = f.fwd(new V3());
+      const wide = innerWidth > innerHeight * 1.1, side = wide ? 0.6 * s : 0, look = wide ? 1.35 * s : 0;
+      const rx = fw.z, rz = -fw.x;
+      this._cp.set(f.p.x + fw.x * 9 * s + rx * side, f.p.y + 2.5 * s, f.p.z + fw.z * 9 * s + rz * side);
+      this._cl.set(f.p.x + rx * (side + look), f.p.y + (wide ? 1.0 : 1.6) * s, f.p.z + rz * (side + look));
       return;
     }
     const pts = this.fighters.filter(f => f.alive && !f.dead).map(f => f.p);
@@ -252,7 +255,7 @@ class Match {
     for (const f of this.fighters) f.vis.update(dt);
     if (this.boss) this.boss.vis(dt);
     STAGE.vis(dt);
-    if (STAGE.lanterns) for (const l of STAGE.lanterns) l.rotation.z = Math.sin(R.time * 1.3 + l.userData.bob) * 0.08;
+    if (STAGE.lanterns) for (const l of STAGE.lanterns) { l.rotation.z = Math.sin(R.time * 1.3 + l.userData.bob) * 0.08; l.visible = l.position.distanceToSquared(CAM.pos) > 150; }
     if (STAGE.snow) for (let i = 0; i < 2; i++) FX.snowfall(CAM.look.x + rand(-26, 26), CAM.look.y + 22, CAM.look.z + rand(-20, 14));
     // トッピング
     for (const it of this.items) {

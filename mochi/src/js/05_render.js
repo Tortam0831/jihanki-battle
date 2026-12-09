@@ -170,7 +170,7 @@ const FACE_TEX = canvasTex(512, 256, (g) => {
 function faceMat() {
   const t = FACE_TEX.clone(); t.needsUpdate = true; t.repeat.set(0.25, 0.5);
   const m = new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
-  m.userData.tex = t; return m;
+  m.userData.tex = t; setFace(m, 0); return m;
 }
 function setFace(mat, i) { const t = mat.userData.tex; t.offset.set((i % 4) * 0.25, 0.5 - Math.floor(i / 4) * 0.5); }
 
@@ -462,6 +462,13 @@ function buildSky(theme) {
   hemi.color.set(P[3]); hemi.groundColor.set(P[4]); sun.color.set(P[5]);
   hemi.intensity = theme === 'night' ? 1.25 : 1.6; sun.intensity = theme === 'night' ? 1.4 : 2.4;
   if (theme === 'room') return g;
+  // 遠くまで続く地面（空の下側が見えて壁のように見えないように）
+  const gc = { morning: 0x8fbf62, gold: 0xc9a45a, night: 0x2c3866, sunset: 0x7a4a5a, sky: 0xd8ecff }[theme];
+  const ground = new THREE.Mesh(new THREE.CircleGeometry(900, 48).rotateX(-Math.PI / 2), M(gc)); ground.position.y = theme === 'sky' ? -140 : -46; g.add(ground);
+  if (theme === 'morning' || theme === 'gold' || theme === 'sunset') {
+    const hc = mixHex(gc, P[1], 0.35);
+    for (let i = 0; i < 12; i++) { const a = i / 12 * TAU + rand(-0.2, 0.2), d = rand(230, 330); const h = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 8, 0, TAU, 0, Math.PI / 2), M(hc)); h.scale.set(rand(50, 90), rand(18, 40), rand(40, 70)); h.position.set(Math.cos(a) * d, -46, Math.sin(a) * d); g.add(h); }
+  }
   // 日（月）
   const sunC = canvasTex(256, 256, (c) => { const gr = c.createRadialGradient(128, 128, 30, 128, 128, 128); const col = theme === 'night' ? '255,250,220' : theme === 'sunset' ? '255,210,150' : '255,245,210'; gr.addColorStop(0, `rgba(${col},1)`); gr.addColorStop(0.42, `rgba(${col},1)`); gr.addColorStop(0.46, `rgba(${col},.35)`); gr.addColorStop(1, `rgba(${col},0)`); c.fillStyle = gr; c.fillRect(0, 0, 256, 256); });
   const sunS = new THREE.Sprite(new THREE.SpriteMaterial({ map: sunC, fog: false, depthWrite: false, color: theme === 'sunset' ? 0xff7a50 : 0xffffff })); sunS.scale.set(140, 140, 1);
