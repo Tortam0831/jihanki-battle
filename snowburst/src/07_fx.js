@@ -36,7 +36,7 @@ class ParticleSet {
       this.x[j] += this.vx[j] * dt; this.y[j] += this.vy[j] * dt; this.z[j] += this.vz[j] * dt;
       this.rot[j] += this.sp[j] * dt;
       const t = 1 - this.life[j] / this.ml[j];
-      const sz = lerp(this.s0[j], this.s1[j], t);
+      const sz = lerp(this.s0[j], this.s1[j], t) * (this.fade ? Math.min(1, (1 - t) * 3.5, 0.25 + t * 6) : 1);
       _e.set(this.rot[j], this.rot[j] * 0.7, 0); q.setFromEuler(_e);
       m.compose(p.set(this.x[j], this.y[j], this.z[j]), q, s.set(sz, sz, sz));
       this.mesh.setMatrixAt(j, m);
@@ -54,6 +54,8 @@ function C(hex) { return _col.set(hex); }
 function initFX() {
   const q = save.settings.quality;
   FX.solid = new ParticleSet(q === 'low' ? 900 : 1800, new THREE.IcosahedronGeometry(1, 0), new THREE.MeshLambertMaterial({ color: 0xffffff }));
+  FX.soft = new ParticleSet(q === 'low' ? 160 : 320, new THREE.IcosahedronGeometry(1, 1), new THREE.MeshLambertMaterial({ color: 0xffffff, transparent: true, opacity: 0.5, depthWrite: false }));
+  FX.soft.fade = true; FX.soft.mesh.renderOrder = 3;
   FX.glow = new ParticleSet(q === 'low' ? 500 : 1000, new THREE.OctahedronGeometry(1, 0), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
   // projectiles: instanced spheres + motion streaks
   FX.proj = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 1), new THREE.MeshToonMaterial({ color: 0xffffff, gradientMap: R.gradient }), 700);
@@ -73,12 +75,12 @@ function initFX() {
   FX.smokes = [];
   initStormWall();
 }
-function fxClear() { FX.solid.clear(); FX.glow.clear(); FX.splatList = []; FX.splat.count = 0; FX.smokes = []; FX.smoke.count = 0; for (const b of FX.beams) R.scene.remove(b); FX.beams = []; for (const d of FX.dmg) d.el.remove(); FX.dmg = []; }
+function fxClear() { FX.solid.clear(); FX.glow.clear(); FX.soft.clear(); FX.splatList = []; FX.splat.count = 0; FX.smokes = []; FX.smoke.count = 0; for (const b of FX.beams) R.scene.remove(b); FX.beams = []; for (const d of FX.dmg) d.el.remove(); FX.dmg = []; }
 
 /* ---------------- emitters ---------------- */
 function emit(kind, x, y, z, n = 8, o = {}) {
   const q = save.settings.quality; if (q === 'low') n = Math.ceil(n * 0.5);
-  const S = FX.solid, G = FX.glow;
+  const S = FX.solid, G = FX.glow, SF = FX.soft;
   switch (kind) {
     case 'puff': for (let i = 0; i < n; i++) { const a = Math.random() * TAU, sp = rand(1, 4) * (o.speed || 1); S.add(x, y, z, Math.cos(a) * sp + (o.vx || 0), rand(1, 4) * (o.up || 1), Math.sin(a) * sp + (o.vz || 0), rand(0.3, 0.55), (o.size || 0.16) * rand(0.7, 1.3), 0, C(o.col || 0xffffff), 9, 2); } break;
     case 'hit': for (let i = 0; i < n; i++) { const a = Math.random() * TAU, sp = rand(2, 6); S.add(x, y, z, Math.cos(a) * sp + (o.nx || 0) * 3, rand(1, 5), Math.sin(a) * sp + (o.nz || 0) * 3, rand(0.25, 0.45), rand(0.08, 0.18), 0, C(o.col || 0xffffff), 12, 1); } break;
@@ -91,7 +93,7 @@ function emit(kind, x, y, z, n = 8, o = {}) {
     }
     case 'confetti': for (let i = 0; i < n; i++) { const a = Math.random() * TAU, sp = rand(2, 8); G.add(x, y, z, Math.cos(a) * sp, rand(4, 12), Math.sin(a) * sp, rand(0.9, 1.6), rand(0.08, 0.16), 0.04, C(pick(o.cols || [0xff4f6a, 0xffd23f, 0x5fd3ff, 0x6fe38a, 0xff8ad8, 0xffffff])), 8, 1.2); } break;
     case 'spark': for (let i = 0; i < n; i++) G.add(x + rand(-0.4, 0.4), y + rand(0, 0.5), z + rand(-0.4, 0.4), rand(-0.3, 0.3), rand(1, 3), rand(-0.3, 0.3), rand(0.5, 1.0), rand(0.05, 0.1), 0, C(o.col || 0xffd23f), -0.5, 0.5); break;
-    case 'smoke': for (let i = 0; i < n; i++) S.add(x + rand(-0.3, 0.3), y, z + rand(-0.3, 0.3), rand(-0.3, 0.3) + (o.wind || 0), rand(1.2, 2.2), rand(-0.3, 0.3), rand(2.2, 3.5), rand(0.3, 0.5) * (o.size || 1), rand(1.2, 1.8) * (o.size || 1), C(o.col || 0xe9eef6), -0.2, 0.3); break;
+    case 'smoke': for (let i = 0; i < n; i++) SF.add(x + rand(-0.3, 0.3), y, z + rand(-0.3, 0.3), rand(-0.3, 0.3) + (o.wind || 0), rand(1.2, 2.2), rand(-0.3, 0.3), rand(2.2, 3.5), rand(0.3, 0.5) * (o.size || 1), rand(1.2, 1.8) * (o.size || 1), C(o.col || 0xe9eef6), -0.2, 0.3); break;
     case 'trail': for (let i = 0; i < n; i++) G.add(x + rand(-0.3, 0.3), y + rand(-0.3, 0.3), z + rand(-0.3, 0.3), rand(-0.5, 0.5), rand(-0.5, 0.5), rand(-0.5, 0.5), rand(0.5, 0.9), rand(0.1, 0.22), 0, C(pick(o.cols || [0xffffff])), 0, 0.5); break;
     case 'heal': for (let i = 0; i < n; i++) G.add(x + rand(-0.6, 0.6), y + rand(0.2, 1.6), z + rand(-0.6, 0.6), 0, rand(1, 2), 0, rand(0.6, 1.0), rand(0.08, 0.14), 0, C(o.col || 0x6fe38a), -0.5, 0); break;
     case 'scoop': for (let i = 0; i < n; i++) { const a = Math.random() * TAU; S.add(x + Math.cos(a) * 0.4, y + 0.1, z + Math.sin(a) * 0.4, Math.cos(a) * 1.5, rand(2, 4), Math.sin(a) * 1.5, rand(0.3, 0.6), rand(0.1, 0.2), 0, C(0xffffff), 10, 1); } break;

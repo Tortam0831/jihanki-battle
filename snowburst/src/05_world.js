@@ -414,6 +414,17 @@ function house(x, z, w, d, h, o = {}) {
     const cx = x + (along === 'x' ? w * 0.25 : d * 0.18), cz = z + (along === 'x' ? -d * 0.18 : -w * 0.25);
     sbox(cx, top, cz, 0.9, rh + 1.0, 0.9, 0xa65a48, { mat: 'stone' }); vbox(cx, top + rh + 1.0, cz, 1.05, 0.25, 1.05, 0xffffff);
     W.smokeSpots.push({ x: cx, y: top + rh + 1.3, z: cz });
+    // fireplace inside (against the wall opposite the door): the cottage keeps you warm
+    if (o.fireplace !== false && w >= 5 && d >= 4.5) {
+      const bx = door === 'e' ? x0 + 0.55 : door === 'w' ? x1 - 0.55 : x, bz = door === 's' ? z0 + 0.55 : door === 'n' ? z1 - 0.55 : z;
+      const nx = door === 'e' ? 1 : door === 'w' ? -1 : 0, nz = door === 's' ? 1 : door === 'n' ? -1 : 0;
+      const alongX = nz !== 0;
+      sbox(bx, y + 0.2, bz, alongX ? 1.8 : 0.8, 1.5, alongX ? 0.8 : 1.8, 0x9a8f86, { mat: 'stone' });
+      vbox(bx + nx * 0.1, y + 1.7, bz + nz * 0.1, alongX ? 2.1 : 1.0, 0.22, alongX ? 1.0 : 2.1, 0x7a4e32);
+      gbox(bx + nx * 0.41, y + 0.35, bz + nz * 0.41, alongX ? 1.0 : 0.06, 0.7, alongX ? 0.06 : 1.0, 0xff9a3c);
+      W.warmSpots.push({ x, y: y + 0.2, z, r: Math.max(2.5, Math.min(w, d) * 0.6), power: 1, kind: 'fireplace' });
+      W.flames.push({ x: bx + nx * 0.6, y: y + 0.45, z: bz + nz * 0.6, s: 0.45 });
+    }
   }
   // eave string lights
   if (o.lights !== false) {
@@ -443,8 +454,8 @@ function house(x, z, w, d, h, o = {}) {
 /* snow covered pine (geometry built once) */
 function pineGeo() {
   const g = new GB();
-  g.cyl(0, 0.9, 0, 0.32, 1.8, 0x6b4428, 6);
-  const layers = [[1.6, 2.2, 3.0], [3.0, 1.7, 2.6], [4.3, 1.15, 2.2]];
+  g.cyl(0, 1.3, 0, 0.32, 2.6, 0x6b4428, 6);
+  const layers = [[2.35, 2.2, 2.8], [3.7, 1.7, 2.4], [4.9, 1.15, 2.0]];
   for (const [yb, r, h] of layers) {
     g.cone(0, yb + h / 2, 0, r * 1.1, h, 0x2e8a57, 8);
     g.cone(0, yb + h / 2 + 0.35, 0, r * 0.82, h * 0.62, 0xffffff, 8);
@@ -492,6 +503,16 @@ function presentBox(x, z, s, col, ribbon, y = null, collide = true) {
   if (collide) addBoxCol(x - s / 2, y, z - s / 2, x + s / 2, y + s, z + s / 2, 'wood');
 }
 
+function bonfire(x, z, big = false) {
+  const y = H(x, z), sc = big ? 1.4 : 1;
+  chunkAt(x, z).gb.addGeo(bonfireGeo(), mtx(x, y, z, sc, sc, sc), [0x8f98ad], 'normal');
+  addCylCol(x, z, 0.9 * sc, y, y + 0.6, 'stone');
+  // logs to sit on
+  for (let i = 0; i < 3; i++) { const a = i / 3 * TAU + 0.5; const lx = x + Math.cos(a) * 3.2 * sc, lz = z + Math.sin(a) * 3.2 * sc; chunkAt(lx, lz).gb.cyl(lx, H(lx, lz) + 0.3, lz, 0.3, 2.2, 0x7a4e32, 8, -a, 0, Math.PI / 2); }
+  W.warmSpots.push({ x, y, z, r: 5.5 * sc, power: 1.2, kind: 'bonfire' });
+  W.flames.push({ x, y: y + 0.3, z, s: sc });
+  W.lights.push({ x, y: y + 1.2, z, fire: true });
+}
 /* ===================================================================
    zones
    =================================================================== */
@@ -1039,7 +1060,7 @@ function buildWorld(seed = 20261224) {
   if (W.built) return;
   W.group = new THREE.Group(); R.scene.add(W.group);
   colInit(); initChunks();
-  W.lootSpots = []; W.chestSpots = []; W.padSpots = []; W.lights = []; W.smokeSpots = []; W.capPoints = [];
+  W.lootSpots = []; W.chestSpots = []; W.padSpots = []; W.lights = []; W.smokeSpots = []; W.capPoints = []; W.warmSpots = []; W.flames = [];
   W.rng = new RNG(seed + 1);
   genTerrain(seed);
   buildTerrainMesh();
@@ -1047,6 +1068,8 @@ function buildWorld(seed = 20261224) {
   buildPlaza(); buildCastle(); buildFactory(); buildCandy(); buildHarbor(); buildLake(); buildPeak(); buildRuins();
   for (const k of ['camp', 'village', 'farm', 'station']) buildSmallSite(k);
   buildCabins(rng);
+  // bonfires: one near each area + some in the wild
+  for (const [bx, bz, big] of [[14, 36, 1], [-6, -150, 0], [-140, 40, 0], [140, 50, 0], [20, 172, 0], [120, -130, 0], [-160, -150, 0], [-130, 150, 0], [96, -40, 0], [-84, 112, 0], [110, 100, 0], [-92, -60, 0], [60, -200, 0], [-230, 60, 0], [230, -20, 0], [-40, 230, 0], [200, 160, 0], [-200, -40, 0]]) { if (!nearSolid(bx, bz, 3) && H(bx, bz) > 0.4) bonfire(bx, bz, !!big); }
   placeSpots(rng);
   buildFoliage(rng);
   buildIcebergs(rng);

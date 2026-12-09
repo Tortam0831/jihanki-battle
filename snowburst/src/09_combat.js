@@ -102,7 +102,7 @@ function projHitActors(p, dx, dy, dz) {
     if (b.state === 'chibi' && b.popT > 0) continue;
     if (owner && sameTeam(owner, b)) continue;
     if (p.kind === 'chibi' && b.state !== 'alive') continue;
-    if (p.type === 'yeti' && b.yeti) continue;
+    if (p.owner === 0 && b.yeti) continue;
     if (Math.abs(b.x - mx) > len || Math.abs(b.z - mz) > len) continue;
     const rr = p.size + (p.fire ? 0.2 : 0);
     if (b.state === 'chibi') {
@@ -125,14 +125,15 @@ function projHitActors(p, dx, dy, dz) {
     }
   }
   // boss & minions
-  if (G.boss && G.boss.hp > 0 && p.type !== 'yeti') {
+  const bossShot = p.type === 'yeti' || p.type === 'boss';
+  if (G.boss && G.boss.hp > 0 && !bossShot) {
     const B = G.boss;
     let t = segSphere(p.x, p.y, p.z, dx, dy, dz, B.x, B.y + 9.3, B.z, 1.9 + p.size);
     if (t >= 0 && (!best || t < best.t)) best = { t, boss: B, head: true };
     t = segSphere(p.x, p.y, p.z, dx, dy, dz, B.x, B.y + 5.2, B.z, 3.6 + p.size);
     if (t >= 0 && (!best || t < best.t)) best = { t, boss: B, head: false };
   }
-  if (p.type !== 'yeti') for (const m of G.minions) {
+  if (!bossShot) for (const m of G.minions) {
     if (m.hp <= 0) continue;
     const t = segSphere(p.x, p.y, p.z, dx, dy, dz, m.x, m.y + 0.9, m.z, 0.8 + p.size);
     if (t >= 0 && (!best || t < best.t)) best = { t, minion: m, head: false };
@@ -247,10 +248,10 @@ function throwBurst(p, owner) {
   if (k === 'grenade') explode(p.x, p.y, p.z, 6, 72, owner, { auth: p.auth, weapon: 'grenade', mound: true });
   else if (k === 'freeze') {
     emit('ice', p.x, p.y, p.z, 30); emit('ring', p.x, p.y + 0.2, p.z, 30, { col: 0x9fe4ff, speed: 9 }); sfx('freeze', p, 1);
-    addObj({ kind: 'icefield', x: p.x, y: p.y, z: p.z, r: 6, t: 7, team: p.team, owner: p.owner }, false);
+    addObj({ id: p.nid ? 3000000 + p.nid : 0, kind: 'icefield', x: p.x, y: p.y, z: p.z, r: 6, t: 7, team: p.team, owner: p.owner }, false);
     if (p.auth) for (const b of G.actors) if (b.state === 'alive' && !sameTeam(owner || b, b) && Math.hypot(b.x - p.x, b.z - p.z) < 6) dealDamage(b, 8, owner, { weapon: 'freeze', freeze: 70 });
   } else if (k === 'smoke') { addSmokeCloud(p.x, p.y, p.z, 9, 11); sfx('smoke', p, 1); }
-  else if (k === 'decoy') { addObj({ kind: 'decoy', x: p.x, y: groundAt(p.x, p.z, p.y + 1), z: p.z, t: 12, team: p.team, owner: p.owner, hitR: 0.8, hp: 60, cd: 0 }, false); sfx('build', p, 0.6); }
+  else if (k === 'decoy') { addObj({ id: p.nid ? 4000000 + p.nid : 0, kind: 'decoy', x: p.x, y: groundAt(p.x, p.z, p.y + 1), z: p.z, t: 12, team: p.team, owner: p.owner, hitR: 0.8, hp: 60, cd: 0 }, false); sfx('build', p, 0.6); }
   else if (k === 'firework') {
     emit('boom', p.x, p.y, p.z, 24, { r: 5, cols: [0xff9a3c, 0xffd23f, 0xff5a3c, 0xffffff] });
     emit('confetti', p.x, p.y + 1, p.z, 40, { cols: [0xff9a3c, 0xffd23f, 0xff4f6a] });
@@ -281,7 +282,7 @@ function dealDamage(t, dmg, src, o = {}) {
   if (dmg === 0 && !o.freeze) return;
   if (!NET.role || NET.role === 'host') { applyDamage(t, dmg, src, o); return; }
   // guest: claim to host, give instant local feedback
-  netSend('hit', { t: t.id, s: src ? src.id : 0, d: r1(dmg), h: o.head ? 1 : 0, w: o.weapon || '', f: r1(o.freeze || 0), kx: r1(o.kx || 0), kz: r1(o.kz || 0), ky: r1(o.ky || 0) });
+  netSend('hit', { t: t.id, s: src ? src.id : 0, d: r1(dmg), h: o.head ? 1 : 0, w: o.weapon || '', f: r1(o.freeze || 0), kx: r1(o.kx || 0), kz: r1(o.kz || 0), ky: r1(o.ky || 0), sw: o.slowW ? 1 : 0 });
   if (src === G.me) localHitFeedback(t, dmg, o.head, t.sh > 0, false);
 }
 function localHitFeedback(t, dmg, head, shield, killed) {
@@ -322,7 +323,7 @@ function applyDamage(t, dmg, src, o = {}) {
   if (src === G.me && t !== G.me) localHitFeedback(t, Math.max(dealt, 1) + (shieldHit ? 0 : 0), o.head, shieldHit, killed || downed);
   if (shieldBroke) { emit('ice', t.x, t.y + 1.2, t.z, 12); if (src === G.me || t === G.me) sfx('shieldbreak', null, 0.9); }
   if (t === G.me && src !== t) { HUD.hurt(src, dmg); addShake(clamp(dmg / 60, 0.08, 0.5)); sfx('hurt', null, 0.6); }
-  if (NET.role === 'host') netBroadcast('dmg', { t: t.id, s: src ? src.id : 0, d: Math.round(dealt), h: o.head ? 1 : 0, sh: shieldHit ? 1 : 0, k: killed || downed ? 1 : 0 });
+  if (NET.role === 'host') { const m = { t: t.id, s: src ? src.id : 0, d: Math.round(dealt), h: o.head ? 1 : 0, sh: shieldHit ? 1 : 0, k: killed || downed ? 1 : 0, hp: Math.round(t.hp), sv: Math.round(t.sh) }; if (t.remote && (o.kx || o.kz || o.ky)) { m.kx = r1(o.kx || 0); m.kz = r1(o.kz || 0); m.ky = r1(o.ky || 0); } netBroadcast('dmg', m); }
   if (t.isBot) aiOnHurt(t, src);
   if (o.head && src) src.heads++;
   return { dealt, killed, downed };
@@ -336,6 +337,7 @@ function downActor(t, src) {
   if (t.sled) exitSled(t);
   sfx('down', t, 0.8);
   pushFeed(src, t, 'down');
+  if (NET.role === 'host') netBroadcast('down', { t: t.id, s: src ? src.id : 0 });
   if (t === G.me) HUD.big('DOWN', '味方の蘇生を待とう（ちび雪だるまの仲間も手伝える）', 'bad');
   if (src === G.me) { HUD.big('DOWN', t.name + ' をダウンさせた', 'good'); sfx('kill', null, 0.6, 0.8); }
 }
@@ -381,6 +383,7 @@ function becomeChibi(t) {
 }
 function popChibi(b, src) {
   if (b.popT > 0) return;
+  if (NET.role === 'guest' && src === G.me) netSend('popc', { t: b.id });
   b.popT = 6; emit('puff', b.x, b.y + 0.6, b.z, 16, { size: 0.25 }); sfx('impact', b, 0.8, 1.4);
   if (src === G.me) { HUD.hit('body'); HUD.msg('ちび雪だるまを追い払った', ''); }
   if (NET.role === 'host') netBroadcast('pop', { t: b.id });
@@ -405,6 +408,7 @@ function reviveActor(t, by) {
 
 /* ---------------- streaks / naughty list (bounty) ---------------- */
 function checkWanted(k) {
+  if (NET.role === 'guest') return;
   if (!G.mode.br || k.wanted || k.state !== 'alive') return;
   if (k.streak >= 3) {
     k.wanted = true; G.wanted = k;
@@ -808,7 +812,7 @@ function finishUse(a) {
   consumeSlot(a, i);
   sfxAt('heal', a, 0.7);
   emit('heal', a.x, a.y, a.z, 12, { col: def.sh ? 0x5fb6ff : 0x6fe38a });
-  if (NET.role === 'guest' && a.isLocal) netSend('heal', { hp: Math.round(a.hp), sh: Math.round(a.sh), tp: Math.round(a.temp) });
+  if (NET.role === 'guest' && a.isLocal) { NET.healT = performance.now(); netSend('heal', { hp: Math.round(a.hp), sh: Math.round(a.sh), tp: Math.round(a.temp) }); }
 }
 function quickHeal(a) {
   // choose the best consumable for the situation

@@ -33,7 +33,7 @@ function lootMesh(l) {
 let _ringGeo = null;
 /* spawn a loot entity. pop = launch out from point */
 function spawnLoot(d, x, y, z, pop = false, id = null, broadcast = true) {
-  const l = { id: id || (NET.role === 'guest' ? -1 : G.nextLoot++), kind: d.kind, k: d.k, r: d.r || 0, n: d.n || 1, mag: d.mag, x, y, z, vx: 0, vy: 0, vz: 0, rest: !pop, t: 0, mesh: null, dead: false };
+  const l = { id: id || (NET.role === 'guest' && !G.setup ? -1 : G.nextLoot++), kind: d.kind, k: d.k, r: d.r || 0, n: d.n || 1, mag: d.mag, x, y, z, vx: 0, vy: 0, vz: 0, rest: !pop, t: 0, mesh: null, dead: false };
   if (l.kind === 'ammo' && !l.n) l.n = AMMO[l.k].pick;
   if (pop) { const a = Math.random() * TAU, s = rand(1.5, 3.5); l.vx = Math.cos(a) * s; l.vz = Math.sin(a) * s; l.vy = rand(4, 7); }
   G.loot.push(l);
@@ -69,7 +69,7 @@ function updateLoot(dt, cam) {
 function tryPickup(a, l, manual) {
   if (l.dead) return false;
   if (NET.role === 'guest') {
-    if (a.isLocal) { if (l._req && G.t - l._req < 1) return false; l._req = G.t; netSend('pick', { id: l.id, cur: a.inv.cur }); }
+    if (a.isLocal) { if (l._req && G.t - l._req < 1) return false; l._req = G.t; netSend('pick', { id: l.id, cur: a.inv.cur, m: manual ? 1 : 0 }); }
     return false;
   }
   const ok = grantLoot(a, l, manual);
@@ -111,7 +111,7 @@ function grantLoot(a, l, manual) {
 function swapCurrent(a, item, l) {
   const cur = curSlot(a);
   a.inv.slots[a.inv.cur] = item;
-  if (cur) {
+  if (cur && hostSide()) {
     const d = WEAPONS[cur.k] ? { kind: 'weapon', k: cur.k, r: cur.r, mag: cur.mag } : { kind: 'item', k: cur.k, n: cur.n };
     spawnLoot(d, a.x, a.y + 0.5, a.z, true);
   }

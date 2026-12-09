@@ -110,7 +110,7 @@ function setHeldModel(a) {
 function animateActor(a, dt, camDist) {
   const m = a.model; if (!m) return;
   const st = a.state;
-  const visible = st !== 'sky' && st !== 'out' && !(a.isLocal && G.view === 'fps' && st === 'alive' && !G.over);
+  const visible = st !== 'sky' && st !== 'out' && !(a.isLocal && (G.view === 'fps' || G.scoped) && st === 'alive' && !a.sled && !G.over);
   m.root.visible = visible;
   if (!visible) return;
   m.root.position.set(a.x, a.y, a.z);
