@@ -5097,7 +5097,7 @@ function boot() {
   const L = $('loading');
   setTimeout(() => { if (L) { L.classList.add('fade'); setTimeout(() => L.remove(), 600); } }, 250);
 }
-if (/[?&]debug/.test(location.search)) window.BM = { startMatch, myEntry, cpuEntry, show, save, NET, get MATCH() { return MATCH; }, get STAGE() { return STAGE; }, CAM, R };
+if (/[?&]debug/.test(location.search)) window.BM = { AI, FX, APP, EVH, ev, ring, floatText, addShake, startMatch, myEntry, cpuEntry, show, save, NET, get MATCH() { return MATCH; }, get STAGE() { return STAGE; }, CAM, R };
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
 
 })();
